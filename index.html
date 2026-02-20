@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Vela — AI Motion Designer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:#07070f;color:#f0efff;overflow:hidden;height:100vh}
+:root{
+  --bg:#07070f;--surface:#0e0e1c;--surface2:#14142a;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --lime:#d4f73c;--coral:#ff6b4a;--sky:#38bdf8;--accent:#5b4cfa;
+  --text:#f0efff;--muted:#7878a0;
+}
+@keyframes slideUp{from{transform:translateY(110%);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes stampIn{from{transform:scale(2.4) rotate(-3deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.35}}
+textarea:focus,input:focus,select:focus{outline:none;border-color:var(--accent)!important}
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+button{font-family:'DM Sans',sans-serif;cursor:pointer}
+#app{height:100vh;display:flex;flex-direction:column}
+
+/* TOPBAR */
+#topbar{height:46px;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 14px;gap:10px;background:var(--surface);flex-shrink:0}
+#topbar .logo{font-family:'Bebas Neue',sans-serif;font-size:1.3rem;color:var(--lime);letter-spacing:0.06em}
+#topbar .status{font-size:0.75rem;color:var(--muted)}
+#topbar .progress-bar{width:80px;height:2px;background:var(--border2);border-radius:2px;overflow:hidden;display:none}
+#topbar .progress-fill{height:100%;background:var(--lime);width:0%;transition:width 0.3s ease}
+#topbar .ml-auto{margin-left:auto;display:flex;gap:7px}
+.topbtn{background:none;border:1px solid var(--border2);color:var(--muted);padding:5px 12px;border-radius:6px;font-size:0.72rem}
+
+/* BODY */
+#body{flex:1;display:flex;overflow:hidden;min-height:0}
+
+/* SCREENS */
+.screen{display:none;width:100%;height:100%}
+.screen.active{display:flex}
+
+/* INPUT SCREEN */
+#input-screen{flex-direction:column;background:var(--bg)}
+#input-screen .header{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface);flex-shrink:0}
+#input-screen .header .logo{font-family:'Bebas Neue',sans-serif;font-size:1.5rem;color:var(--lime);letter-spacing:0.06em}
+#input-screen .header .count{font-size:0.75rem;color:var(--muted)}
+#input-screen .content{flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:16px;max-width:600px;margin:0 auto;width:100%}
+#input-screen h2{font-family:'Bebas Neue',sans-serif;font-size:1.8rem;letter-spacing:0.04em;margin-bottom:4px}
+#input-screen p{font-size:0.78rem;color:var(--muted);line-height:1.6}
+#quote-input{width:100%;min-height:180px;background:var(--surface2);border:1px solid var(--border2);border-radius:10px;color:var(--text);padding:12px 14px;font-family:'DM Sans',sans-serif;font-size:0.82rem;line-height:1.7;resize:vertical}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.setting-label{font-size:0.64rem;font-weight:600;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:7px}
+.btn-group{display:flex;gap:5px;flex-wrap:wrap}
+.preset-btn{padding:5px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:0.72rem}
+.preset-btn.active{background:rgba(212,247,60,0.1);border-color:var(--lime);color:var(--lime)}
+.color-dot{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:all 0.15s;flex-shrink:0}
+.color-dot.active{border-color:#fff;transform:scale(1.2)}
+.ai-toggle-row{display:flex;align-items:center;gap:12px;padding:11px 14px;background:var(--surface2);border-radius:9px;border:1px solid var(--border)}
+.toggle-track{width:38px;height:20px;border-radius:10px;background:var(--border2);position:relative;cursor:pointer;transition:background 0.2s;flex-shrink:0}
+.toggle-track.on{background:var(--lime)}
+.toggle-thumb{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--muted);top:2px;left:2px;transition:left 0.2s}
+.toggle-track.on .toggle-thumb{background:#000;left:20px}
+.toggle-label{font-size:0.8rem;font-weight:500}
+.toggle-sub{font-size:0.68rem;color:var(--muted)}
+#gen-btn{width:100%;padding:13px;background:linear-gradient(135deg,#5b4cfa,#7c6bff);color:#fff;border:none;border-radius:10px;font-size:0.92rem;font-weight:600;position:relative;overflow:hidden}
+#gen-btn::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.1),transparent);animation:shimmer 2s infinite}
+select.styled{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-family:'DM Sans',sans-serif;font-size:0.78rem;width:100%}
+
+/* APP SCREEN */
+#app-screen{flex-direction:row}
+
+/* REEL LIST */
+#reel-list{width:180px;border-right:1px solid var(--border);background:var(--surface);overflow-y:auto;flex-shrink:0;display:flex;flex-direction:column}
+#reel-list .list-header{padding:8px 10px;font-size:0.6rem;font-weight:600;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:1}
+.reel-item{padding:8px 10px;border-bottom:1px solid var(--border);cursor:pointer;border-left:2px solid transparent;transition:all 0.15s}
+.reel-item:hover{background:var(--surface2)}
+.reel-item.active{background:var(--surface2);border-left-color:var(--lime)}
+.reel-thumb{width:100%;aspect-ratio:9/16;border-radius:5px;overflow:hidden;margin-bottom:6px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);font-family:'Bebas Neue',sans-serif;font-size:0.48rem;text-align:center;padding:3px;line-height:1;word-break:break-word}
+.reel-caption{font-size:0.6rem;color:var(--muted);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.reel-item.active .reel-caption{color:var(--text)}
+#gen-spinner{padding:10px;display:none;align-items:center;gap:8px}
+#gen-spinner .spin-icon{width:12px;height:12px;border:2px solid var(--border2);border-top-color:var(--lime);border-radius:50%;animation:spin 0.8s linear infinite;flex-shrink:0}
+#gen-spinner span{font-size:0.62rem;color:var(--muted)}
+
+/* CANVAS AREA */
+#canvas-area{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#050508;position:relative;padding:16px 16px 70px;overflow:hidden}
+#canvas-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,0.016) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.016) 1px,transparent 1px);background-size:40px 40px;pointer-events:none}
+#reel-canvas{border-radius:9px;overflow:hidden;border:1px solid var(--border2);box-shadow:0 0 50px rgba(91,76,250,0.1),0 24px 60px rgba(0,0,0,0.7);position:relative;z-index:1;transition:all 0.35s ease;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+#reel-canvas .empty{color:var(--muted);font-size:0.7rem}
+#quote-caption{margin-top:12px;max-width:380px;text-align:center;font-size:0.7rem;color:var(--muted);line-height:1.55;font-style:italic;position:relative;z-index:1}
+
+/* TIMELINE */
+#timeline{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(14,14,28,0.96);border:1px solid var(--border);border-radius:9px;padding:0 12px;height:40px;width:min(400px,88%);z-index:2}
+#play-btn{width:26px;height:26px;border-radius:50%;background:var(--lime);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:0.65rem;flex-shrink:0}
+#progress-track{flex:1;height:3px;background:var(--border2);border-radius:2px;overflow:hidden}
+#progress-fill{height:100%;background:var(--lime);width:0%;transition:width 0.04s linear}
+.nav-btn{background:none;border:none;color:var(--muted);font-size:1rem;padding:0 2px;line-height:1}
+#reel-counter{font-size:0.66rem;color:var(--muted);font-weight:600;min-width:32px;text-align:center}
+
+/* RIGHT PANEL */
+#right-panel{width:200px;border-left:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;flex-shrink:0}
+#right-panel .panel-header{padding:10px 12px;border-bottom:1px solid var(--border);font-size:0.62rem;font-weight:600;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted)}
+#right-panel .panel-body{padding:12px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;flex:1}
+.panel-label{font-size:0.62rem;font-weight:600;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:7px}
+.ratio-group{display:flex;gap:4px}
+.ratio-btn{flex:1;padding:5px 2px;background:var(--bg);border:1px solid var(--border);border-radius:5px;color:var(--muted);font-size:0.62rem}
+.ratio-btn.active{background:rgba(212,247,60,0.1);border-color:var(--lime);color:var(--lime)}
+.color-row{display:flex;gap:6px;flex-wrap:wrap}
+select.panel-select{background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:5px;padding:6px 8px;font-family:'DM Sans',sans-serif;font-size:0.75rem;width:100%}
+.dl-section{margin-top:auto;display:flex;flex-direction:column;gap:7px}
+.dl-btn{width:100%;padding:9px;background:var(--lime);color:#000;border:none;border-radius:7px;font-size:0.78rem;font-weight:600}
+.dl-btn.outline{background:none;color:var(--lime);border:1px solid var(--lime)}
+.dl-btn.ghost{background:none;color:var(--muted);border:1px solid var(--border);font-size:0.75rem}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- INPUT SCREEN -->
+  <div id="input-screen" class="screen active" style="flex-direction:column">
+    <div class="header">
+      <div class="logo">VELA</div>
+      <div class="count" id="quote-count">0 reels queued</div>
+    </div>
+    <div class="content">
+      <div>
+        <h2>Paste your quotes</h2>
+        <p>One quote per line. Bullets and numbers cleaned automatically. Each line = one reel.</p>
+      </div>
+      <textarea id="quote-input" placeholder="A year from today, you'll regret not starting now.
+Future you is begging you to start today.
+The clock is moving anyway. Where do you want to be?
+Start now. Your future self is watching."></textarea>
+
+      <div class="settings-grid">
+        <div>
+          <div class="setting-label">Style</div>
+          <div class="btn-group" id="preset-group">
+            <button class="preset-btn active" data-preset="Kinetic Type">Kinetic</button>
+            <button class="preset-btn" data-preset="Stamp">Stamp</button>
+            <button class="preset-btn" data-preset="Minimal">Minimal</button>
+          </div>
+        </div>
+        <div>
+          <div class="setting-label">Ratio</div>
+          <div class="btn-group" id="ratio-group-input">
+            <button class="preset-btn active" data-ratio="9:16">9:16</button>
+            <button class="preset-btn" data-ratio="16:9">16:9</button>
+            <button class="preset-btn" data-ratio="1:1">1:1</button>
+          </div>
+        </div>
+        <div>
+          <div class="setting-label">Accent Color</div>
+          <div class="btn-group" id="color-group">
+            <div class="color-dot active" data-color="#d4f73c" style="background:#d4f73c"></div>
+            <div class="color-dot" data-color="#ff6b4a" style="background:#ff6b4a"></div>
+            <div class="color-dot" data-color="#38bdf8" style="background:#38bdf8"></div>
+            <div class="color-dot" data-color="#a78bfa" style="background:#a78bfa"></div>
+            <div class="color-dot" data-color="#ffffff" style="background:#ffffff"></div>
+          </div>
+        </div>
+        <div>
+          <div class="setting-label">Font</div>
+          <select class="styled" id="font-select">
+            <option value="Bebas Neue">Bebas Neue</option>
+            <option value="Impact">Impact</option>
+            <option value="Georgia">Georgia</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="ai-toggle-row">
+        <div class="toggle-track on" id="ai-toggle">
+          <div class="toggle-thumb"></div>
+        </div>
+        <div>
+          <div class="toggle-label" id="ai-label">AI Enhancement — On</div>
+          <div class="toggle-sub">On = unique AI-designed reels. Off = instant.</div>
+        </div>
+      </div>
+
+      <button id="gen-btn" onclick="startGenerate()">✦ Generate Reels</button>
+    </div>
+  </div>
+
+  <!-- APP SCREEN -->
+  <div id="app-screen" class="screen" style="flex-direction:column">
+    <!-- Topbar -->
+    <div id="topbar">
+      <div class="logo">VELA</div>
+      <span style="color:var(--border2)">/</span>
+      <span class="status" id="top-status">0 reels ready</span>
+      <div id="topbar-progress" class="progress-bar"><div class="progress-fill" id="top-progress-fill"></div></div>
+      <div class="ml-auto">
+        <button class="topbtn" onclick="showScreen('input-screen')">← Edit</button>
+      </div>
+    </div>
+    <div id="body" style="flex:1;display:flex;overflow:hidden;min-height:0">
+      <!-- Reel List -->
+      <div id="reel-list">
+        <div class="list-header" id="list-header">0 Reels</div>
+        <div id="reel-items"></div>
+        <div id="gen-spinner">
+          <div class="spin-icon"></div>
+          <span>Generating…</span>
+        </div>
+      </div>
+
+      <!-- Canvas -->
+      <div id="canvas-area">
+        <div id="canvas-grid"></div>
+        <div id="reel-canvas"><div class="empty">Select a reel to preview</div></div>
+        <div id="quote-caption"></div>
+        <div id="timeline">
+          <button id="play-btn" onclick="togglePlay()">▶</button>
+          <div id="progress-track"><div id="progress-fill"></div></div>
+          <button class="nav-btn" onclick="prevReel()">‹</button>
+          <span id="reel-counter">0/0</span>
+          <button class="nav-btn" onclick="nextReel()">›</button>
+        </div>
+      </div>
+
+      <!-- Right Panel -->
+      <div id="right-panel">
+        <div class="panel-header">Controls</div>
+        <div class="panel-body">
+          <div>
+            <div class="panel-label">Ratio</div>
+            <div class="ratio-group" id="ratio-group-app">
+              <button class="ratio-btn active" data-ratio="9:16" onclick="setRatio(this)">9:16</button>
+              <button class="ratio-btn" data-ratio="16:9" onclick="setRatio(this)">16:9</button>
+              <button class="ratio-btn" data-ratio="1:1" onclick="setRatio(this)">1:1</button>
+            </div>
+          </div>
+          <div>
+            <div class="panel-label">Accent</div>
+            <div class="color-row" id="color-group-app">
+              <div class="color-dot active" data-color="#d4f73c" style="background:#d4f73c" onclick="setAccentApp(this)"></div>
+              <div class="color-dot" data-color="#ff6b4a" style="background:#ff6b4a" onclick="setAccentApp(this)"></div>
+              <div class="color-dot" data-color="#38bdf8" style="background:#38bdf8" onclick="setAccentApp(this)"></div>
+              <div class="color-dot" data-color="#a78bfa" style="background:#a78bfa" onclick="setAccentApp(this)"></div>
+              <div class="color-dot" data-color="#ffffff" style="background:#ffffff" onclick="setAccentApp(this)"></div>
+            </div>
+          </div>
+          <div>
+            <div class="panel-label">Font</div>
+            <select class="panel-select" id="font-select-app" onchange="setFontApp(this.value)">
+              <option value="Bebas Neue">Bebas Neue</option>
+              <option value="Impact">Impact</option>
+              <option value="Georgia">Georgia</option>
+            </select>
+          </div>
+          <div class="dl-section">
+            <button class="dl-btn" onclick="downloadCurrent()">↓ Download This</button>
+            <button class="dl-btn outline" onclick="downloadAll()" id="dl-all-btn">↓ Download All (0)</button>
+            <button class="dl-btn ghost" onclick="showScreen('input-screen')">+ New batch</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ────────────────────────────────────────────────
+let state = {
+  quotes: [],
+  reels: [],
+  selected: 0,
+  playing: false,
+  progress: 0,
+  ratio: '9:16',
+  accent: '#d4f73c',
+  font: 'Bebas Neue',
+  preset: 'Kinetic Type',
+  useAI: true,
+  generating: false,
+  tlInterval: null,
+  startTime: null
+};
+
+// ── HELPERS ──────────────────────────────────────────────
+function cleanLine(raw) {
+  return raw.replace(/^\s*[\*\-•\d\.]+\s*/,'').replace(/[""]/g,'"').trim();
+}
+
+function chunkQuote(quote, accent) {
+  const words = quote.toUpperCase().split(' ').filter(Boolean);
+  if (words.length <= 3) {
+    return words.map((w,i) => ({ text:w, color:i===0?accent:'#ffffff', size:'large', delay:0.08+i*0.16 }));
+  }
+  if (words.length <= 6) {
+    const m = Math.ceil(words.length/2);
+    return [
+      { text:words.slice(0,m).join(' '), color:accent, size:'large', delay:0.08 },
+      { text:words.slice(m).join(' '), color:'#ffffff', size:'large', delay:0.26 }
+    ];
+  }
+  const c = Math.ceil(words.length/3);
+  return [
+    { text:words.slice(0,c).join(' '), color:accent, size:'medium', delay:0.08 },
+    { text:words.slice(c,c*2).join(' '), color:'#ffffff', size:'medium', delay:0.22 },
+    { text:words.slice(c*2).join(' '), color:'#7878a0', size:'small', delay:0.36 }
+  ];
+}
+
+async function aiReel(quote, accent, preset) {
+  const sys = 'Return ONLY a JSON object. No text before or after. No markdown. Example: {"bg":"#050505","layout":"kinetic","lines":[{"text":"START NOW","color":"#d4f73c","size":"large","delay":0.08},{"text":"YOUR TIME","color":"#ffffff","size":"large","delay":0.24}]}. Rules: bg=dark hex. layout=kinetic or stamp. lines=2-3 objects: text(ALL CAPS short phrase),color(hex),size(large|medium|small),delay(0.08-0.5).';
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method:'POST',
+    headers:{'Content-Type':'application/json','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({
+      model:'claude-haiku-4-5-20251001', max_tokens:200, system:sys,
+      messages:[{role:'user', content:`Reel for: "${quote}". Accent: ${accent}. Style: ${preset}`}]
+    })
+  });
+  if (!res.ok) throw new Error('API '+res.status);
+  const d = await res.json();
+  const raw = d.content?.[0]?.text?.trim()||'';
+  const m = raw.match(/\{[\s\S]*?\}/);
+  if (!m) return null;
+  try {
+    const fixed = m[0].replace(/,\s*([}\]])/g,'$1');
+    const p = JSON.parse(fixed);
+    return { bg:p.bg||'#000', layout:p.layout||'kinetic', lines:Array.isArray(p.lines)?p.lines:[] };
+  } catch(e) { return null; }
+}
+
+// ── REEL RENDERER ────────────────────────────────────────
+function renderReel(reel, font) {
+  if (!reel) return '<div class="empty">Select a reel</div>';
+  const sz = { large:'clamp(1.6rem,5vw,4rem)', medium:'clamp(1.1rem,3.5vw,2.5rem)', small:'clamp(0.8rem,2vw,1.4rem)' };
+  const lines = (reel.lines||[]).map((l,i) => {
+    const style = `font-size:${sz[l.size]||sz.large};color:${l.color||'#fff'};animation:${reel.layout==='stamp'?'stampIn':'slideUp'} 0.6s cubic-bezier(0.22,1,0.36,1) ${l.delay||0.1}s both;line-height:0.92;margin-bottom:${reel.layout==='stamp'?'4px':'2px'}`;
+    if (reel.layout === 'stamp') return `<div style="${style}">${l.text}</div>`;
+    return `<div style="overflow:hidden;margin-bottom:2px"><span style="display:inline-block;${style}">${l.text}</span></div>`;
+  }).join('');
+  return `<div style="width:100%;height:100%;background:${reel.bg||'#000'};display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden">
+    <div style="font-family:'${font}',sans-serif;text-align:${reel.layout==='stamp'?'left':'center'};padding:14px 18px;width:100%;line-height:0.88">${lines}</div>
+  </div>`;
+}
+
+// ── CANVAS DIMS ──────────────────────────────────────────
+function applyCanvasDims() {
+  const el = document.getElementById('reel-canvas');
+  if (state.ratio === '9:16') { el.style.width='230px'; el.style.aspectRatio='9/16'; el.style.maxWidth=''; }
+  else if (state.ratio === '16:9') { el.style.width='100%'; el.style.maxWidth='500px'; el.style.aspectRatio='16/9'; }
+  else { el.style.width='300px'; el.style.aspectRatio='1/1'; el.style.maxWidth=''; }
+}
+
+// ── SHOW REEL ────────────────────────────────────────────
+function showReel(idx) {
+  state.selected = idx;
+  state.progress = 0;
+  document.getElementById('progress-fill').style.width = '0%';
+  const reel = state.reels[idx] || null;
+  document.getElementById('reel-canvas').innerHTML = renderReel(reel, state.font);
+  document.getElementById('quote-caption').textContent = reel?._q ? `"${reel._q}"` : '';
+  document.getElementById('reel-counter').textContent = `${idx+1}/${state.reels.length}`;
+  // highlight sidebar item
+  document.querySelectorAll('.reel-item').forEach((el,i) => el.classList.toggle('active', i===idx));
+}
+
+// ── SIDEBAR ──────────────────────────────────────────────
+function addReelToSidebar(reel, idx) {
+  const container = document.getElementById('reel-items');
+  const item = document.createElement('div');
+  item.className = 'reel-item' + (idx===0?' active':'');
+  item.onclick = () => { stopPlay(); showReel(idx); };
+  const thumbColor = reel.lines?.[0]?.color || '#d4f73c';
+  const thumbText = (reel.lines||[]).slice(0,2).map(l=>l.text).join(' ');
+  item.innerHTML = `
+    <div class="reel-thumb" style="background:${reel.bg||'#000'};color:${thumbColor}">${thumbText}</div>
+    <div class="reel-caption">${reel._q||''}</div>`;
+  container.appendChild(item);
+}
+
+// ── TIMELINE ─────────────────────────────────────────────
+function startPlay() {
+  state.playing = true;
+  document.getElementById('play-btn').textContent = '⏸';
+  state.startTime = Date.now();
+  state.tlInterval = setInterval(() => {
+    const pct = ((Date.now()-state.startTime)/5000)*100;
+    if (pct >= 100) {
+      state.startTime = Date.now();
+      state.progress = 0;
+      const next = (state.selected+1) % state.reels.length;
+      showReel(next);
+    } else {
+      state.progress = pct;
+      document.getElementById('progress-fill').style.width = pct+'%';
+    }
+  }, 40);
+}
+
+function stopPlay() {
+  state.playing = false;
+  document.getElementById('play-btn').textContent = '▶';
+  clearInterval(state.tlInterval);
+}
+
+function togglePlay() {
+  if (state.playing) stopPlay(); else startPlay();
+}
+
+function prevReel() { stopPlay(); showReel((state.selected-1+state.reels.length)%state.reels.length); }
+function nextReel() { stopPlay(); showReel((state.selected+1)%state.reels.length); }
+
+// ── GENERATE ─────────────────────────────────────────────
+async function startGenerate() {
+  const raw = document.getElementById('quote-input').value;
+  const quotes = raw.split('\n').map(cleanLine).filter(q=>q.length>3);
+  if (!quotes.length) { alert('Paste at least one quote first.'); return; }
+
+  state.quotes = quotes;
+  state.reels = [];
+  state.selected = 0;
+  state.generating = true;
+
+  showScreen('app-screen');
+  document.getElementById('reel-items').innerHTML = '';
+  document.getElementById('gen-spinner').style.display = 'flex';
+  document.getElementById('topbar-progress').style.display = 'block';
+  document.getElementById('list-header').textContent = '0 Reels';
+  document.getElementById('top-status').textContent = 'Generating…';
+  document.getElementById('dl-all-btn').textContent = '↓ Download All (0)';
+  applyCanvasDims();
+
+  for (let i=0; i<quotes.length; i++) {
+    document.getElementById('top-status').textContent = `Reel ${i+1} of ${quotes.length}`;
+    let reel = null;
+    if (state.useAI) {
+      try { reel = await aiReel(quotes[i], state.accent, state.preset); } catch(e){}
+    }
+    if (!reel) reel = { bg:'#000', layout:'kinetic', lines:chunkQuote(quotes[i], state.accent) };
+    reel._q = quotes[i];
+    state.reels.push(reel);
+    addReelToSidebar(reel, i);
+    document.getElementById('list-header').textContent = state.reels.length + ' Reels';
+    document.getElementById('dl-all-btn').textContent = `↓ Download All (${state.reels.length})`;
+    const pct = Math.round(((i+1)/quotes.length)*100);
+    document.getElementById('top-progress-fill').style.width = pct+'%';
+    if (i===0) showReel(0);
+  }
+
+  state.generating = false;
+  document.getElementById('gen-spinner').style.display = 'none';
+  document.getElementById('topbar-progress').style.display = 'none';
+  document.getElementById('top-status').textContent = `${state.reels.length} reels ready`;
+  startPlay();
+}
+
+// ── DOWNLOAD ─────────────────────────────────────────────
+async function downloadCurrent() {
+  const reel = state.reels[state.selected];
+  if (!reel) return;
+  const el = document.getElementById('reel-canvas');
+  try {
+    const canvas = await html2canvas(el, { backgroundColor:reel.bg||'#000', scale:2, useCORS:true, logging:false });
+    const link = document.createElement('a');
+    link.download = `vela-${state.selected+1}-${(reel._q||'reel').slice(0,30).replace(/[^a-zA-Z0-9]/g,'-').toLowerCase()}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  } catch(e) { alert('Download failed: '+e.message); }
+}
+
+async function downloadAll() {
+  if (!state.reels.length) return;
+  stopPlay();
+  for (let i=0; i<state.reels.length; i++) {
+    showReel(i);
+    await new Promise(r=>setTimeout(r,700));
+    await downloadCurrent();
+    await new Promise(r=>setTimeout(r,400));
+  }
+}
+
+// ── SCREEN SWITCH ─────────────────────────────────────────
+function showScreen(id) {
+  stopPlay();
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ── SETTINGS ─────────────────────────────────────────────
+function setRatio(btn) {
+  state.ratio = btn.dataset.ratio;
+  document.querySelectorAll('#ratio-group-app .ratio-btn').forEach(b=>b.classList.toggle('active',b===btn));
+  applyCanvasDims();
+}
+
+function setAccentApp(dot) {
+  state.accent = dot.dataset.color;
+  document.querySelectorAll('#color-group-app .color-dot').forEach(d=>d.classList.toggle('active',d===dot));
+}
+
+function setFontApp(val) {
+  state.font = val;
+  if (state.reels[state.selected]) showReel(state.selected);
+}
+
+// ── INPUT SCREEN INTERACTIONS ─────────────────────────────
+document.getElementById('quote-input').addEventListener('input', function() {
+  const count = this.value.split('\n').map(cleanLine).filter(q=>q.length>3).length;
+  document.getElementById('quote-count').textContent = count + ' reels queued';
+  document.getElementById('gen-btn').textContent = `✦ Generate ${count} Reel${count!==1?'s':''}`;
+});
+
+document.querySelectorAll('#preset-group .preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.preset = btn.dataset.preset;
+    document.querySelectorAll('#preset-group .preset-btn').forEach(b=>b.classList.toggle('active',b===btn));
+  });
+});
+
+document.querySelectorAll('#ratio-group-input .preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.ratio = btn.dataset.ratio;
+    document.querySelectorAll('#ratio-group-input .preset-btn').forEach(b=>b.classList.toggle('active',b===btn));
+    document.querySelectorAll('#ratio-group-app .ratio-btn').forEach(b=>b.classList.toggle('active',b.dataset.ratio===state.ratio));
+  });
+});
+
+document.querySelectorAll('#color-group .color-dot').forEach(dot => {
+  dot.addEventListener('click', () => {
+    state.accent = dot.dataset.color;
+    document.querySelectorAll('#color-group .color-dot').forEach(d=>d.classList.toggle('active',d===dot));
+    document.querySelectorAll('#color-group-app .color-dot').forEach(d=>d.classList.toggle('active',d.dataset.color===state.accent));
+  });
+});
+
+document.getElementById('font-select').addEventListener('change', function() {
+  state.font = this.value;
+  document.getElementById('font-select-app').value = this.value;
+});
+
+document.getElementById('ai-toggle').addEventListener('click', function() {
+  state.useAI = !state.useAI;
+  this.classList.toggle('on', state.useAI);
+  document.getElementById('ai-label').textContent = `AI Enhancement — ${state.useAI?'On':'Off'}`;
+});
+
+// init
+document.getElementById('gen-btn').textContent = '✦ Generate Reels';
+applyCanvasDims();
+</script>
+</body>
+</html>
